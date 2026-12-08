@@ -1,174 +1,48 @@
-name: Build Permanent APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Create Android WebView Project
+      - uses: android-actions/setup-android@v3
+      - name: Build
         run: |
           mkdir -p app/src/main/java/com/oloom9/app
-          mkdir -p app/src/main/res/values
-          mkdir -p gradle/wrapper
-
-          cat << 'EOF' > settings.gradle
-          rootProject.name = "Oloom9"
-          include ':app'
-          EOF
-
-          cat << 'EOF' > build.gradle
-          buildscript {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-              dependencies {
-                  classpath 'com.android.tools.build:gradle:8.2.2'
-              }
-          }
-          allprojects {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.oloom9.app'
-              compileSdk 34
-              defaultConfig {
-                  applicationId "com.oloom9.app"
-                  minSdk 23
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-          }
-          EOF
-
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-              <application
-                  android:allowBackup="true"
-                  android:label="علم‌یار نهم"
-                  android:usesCleartextTraffic="true"
-                  android:theme="@style/Theme.AppCompat.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
-
+          printf 'rootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
+          printf 'buildscript{repositories{google();mavenCentral()}dependencies{classpath "com.android.tools.build:gradle:8.2.2"}}\nallprojects{repositories{google();mavenCentral()}}\n' > build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 1;versionName "1.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://android.com"><uses-permission android:name="android.permission.INTERNET"/><application android:label="علم‌یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' > app/src/main/AndroidManifest.xml
           cat << 'EOF' > app/src/main/java/com/oloom9/app/MainActivity.java
           package com.oloom9.app;
-
-          import android.app.DownloadManager;
-          import android.net.Uri;
           import android.os.Bundle;
-          import android.os.Environment;
-          import android.webkit.DownloadListener;
-          import android.webkit.URLUtil;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
-          import android.widget.Toast;
           import androidx.appcompat.app.AppCompatActivity;
-
           public class MainActivity extends AppCompatActivity {
-              private WebView webView;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  webView = new WebView(this);
-                  setContentView(webView);
-
-                  WebSettings settings = webView.getSettings();
-                  settings.setJavaScriptEnabled(true);
-                  settings.setDomStorageEnabled(true);
-                  settings.setAllowFileAccess(true);
-                  settings.setDatabaseEnabled(true);
-
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.setDownloadListener(new DownloadListener() {
-                      @Override
-                      public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
-                          if (url.startsWith("data:")) {
-                              Toast.makeText(getApplicationContext(), "کارنامه آماده شد!", Toast.LENGTH_SHORT).show();
-                              return;
-                          }
-                          DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
-                          request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                          request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, contentDisposition, mimetype));
-                          DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-                          if (dm != null) dm.enqueue(request);
-                          Toast.makeText(getApplicationContext(), "در حال دانلود فایل...", Toast.LENGTH_SHORT).show();
-                      }
-                  });
-
-                  String targetUrl = "https://" + "my-ai-app.dodolysosoly" + ".workers.dev";
-                  webView.loadUrl(targetUrl);
+              private WebView w;
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  w = new WebView(this);
+                  setContentView(w);
+                  WebSettings s = w.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  w.setWebViewClient(new WebViewClient());
+                  w.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");
               }
-
-              @Override
-              public void onBackPressed() {
-                  if (webView.canGoBack()) {
-                      webView.goBack();
-                  } else {
-                      super.onBackPressed();
-                  }
+              @Override public void onBackPressed() {
+                  if (w.canGoBack()) w.goBack(); else super.onBackPressed();
               }
           }
           EOF
-
-      - name: Build APK
-        run: |
           gradle wrapper --gradle-version 8.5
           ./gradlew assembleDebug
-
-      - name: Upload Permanent APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: Oloom9-App
           path: app/build/outputs/apk/debug/app-debug.apk
-          
