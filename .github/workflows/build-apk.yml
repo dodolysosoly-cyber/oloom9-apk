@@ -16,30 +16,7 @@ jobs:
           printf 'buildscript{repositories{google();mavenCentral()}dependencies{classpath "com.android.tools.build:gradle:8.2.2"}}\nallprojects{repositories{google();mavenCentral()}}\n' > build.gradle
           printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 1;versionName "1.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
           printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="http://android.com"><uses-permission android:name="android.permission.INTERNET"/><application android:label="علم‌یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' > app/src/main/AndroidManifest.xml
-          cat << 'EOF' > app/src/main/java/com/oloom9/app/MainActivity.java
-          package com.oloom9.app;
-          import android.os.Bundle;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import androidx.appcompat.app.AppCompatActivity;
-          public class MainActivity extends AppCompatActivity {
-              private WebView w;
-              @Override protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  w = new WebView(this);
-                  setContentView(w);
-                  WebSettings s = w.getSettings();
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  w.setWebViewClient(new WebViewClient());
-                  w.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");
-              }
-              @Override public void onBackPressed() {
-                  if (w.canGoBack()) w.goBack(); else super.onBackPressed();
-              }
-          }
-          EOF
+          printf 'package com.oloom9.app;\nimport android.os.Bundle;\nimport android.webkit.WebSettings;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\nimport androidx.appcompat.app.AppCompatActivity;\npublic class MainActivity extends AppCompatActivity {\nprivate WebView w;\n@Override protected void onCreate(Bundle b) {\nsuper.onCreate(b);\nw = new WebView(this);\nsetContentView(w);\nWebSettings s = w.getSettings();\ns.setJavaScriptEnabled(true);\ns.setDomStorageEnabled(true);\nw.setWebViewClient(new WebViewClient());\nw.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");\n}\n@Override public void onBackPressed() {\nif (w.canGoBack()) w.goBack(); else super.onBackPressed();\n}\n}\n' > app/src/main/java/com/oloom9/app/MainActivity.java
           gradle wrapper --gradle-version 8.5
           ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
