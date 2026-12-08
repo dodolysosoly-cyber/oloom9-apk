@@ -8,10 +8,11 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - uses: android-actions/setup-android@v3
       - name: Build
         run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
           mkdir -p app/src/main/java/com/oloom9/app
+          printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n' > gradle.properties
           printf 'rootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
           printf 'buildscript{repositories{google();mavenCentral()}dependencies{classpath "com.android.tools.build:gradle:8.2.2"}}\nallprojects{repositories{google();mavenCentral()}}\n' > build.gradle
           printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 1;versionName "1.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
