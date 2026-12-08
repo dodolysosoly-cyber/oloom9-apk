@@ -15,15 +15,19 @@ jobs:
       - name: Build
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-          mkdir -p app/src/main/java/com/oloom9/app app/src/main/res/drawable app/src/main/res/mipmap-xxxhdpi
-          cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          mkdir -p app/src/main/java/com/oloom9/app app/src/main/res/drawable
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p app/src/main/res/mipmap-$d
+            cp icon.png app/src/main/res/mipmap-$d/ic_launcher.png
+            cp icon.png app/src/main/res/mipmap-$d/ic_launcher_round.png
+          done
           cp splash.png app/src/main/res/drawable/splash_img.png
           printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n' > gradle.properties
           printf 'pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}\ndependencyResolutionManagement{repositories{google();mavenCentral()}}\nrootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
           printf 'plugins{id "com.android.application" version "8.2.2" apply false}\n' > build.gradle
-          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 2;versionName "2.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 4;versionName "4.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
           NS="http://schemas.""android.com""/apk/res/android"
-          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><application android:icon="@mipmap/ic_launcher" android:label="علم‌یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
+          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
           printf 'package com.oloom9.app;\nimport android.os.Bundle;\nimport android.os.Handler;\nimport android.os.Looper;\nimport android.view.View;\nimport android.webkit.WebSettings;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\nimport android.widget.FrameLayout;\nimport android.widget.ImageView;\nimport androidx.appcompat.app.AppCompatActivity;\npublic class MainActivity extends AppCompatActivity {\nprivate WebView w;\n@Override protected void onCreate(Bundle b) {\nsuper.onCreate(b);\nFrameLayout root = new FrameLayout(this);\nw = new WebView(this);\nWebSettings s = w.getSettings();\ns.setJavaScriptEnabled(true);\ns.setDomStorageEnabled(true);\nw.setWebViewClient(new WebViewClient());\nw.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");\nImageView splash = new ImageView(this);\nsplash.setImageResource(R.drawable.splash_img);\nsplash.setScaleType(ImageView.ScaleType.CENTER_CROP);\nroot.addView(w);\nroot.addView(splash);\nsetContentView(root);\nnew Handler(Looper.getMainLooper()).postDelayed(() -> splash.setVisibility(View.GONE), 2500);\n}\n@Override public void onBackPressed() {\nif (w.canGoBack()) w.goBack(); else super.onBackPressed();\n}\n}\n' > app/src/main/java/com/oloom9/app/MainActivity.java
           gradle assembleDebug
       - uses: actions/upload-artifact@v4
