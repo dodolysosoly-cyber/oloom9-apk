@@ -25,16 +25,108 @@ jobs:
           printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n' > gradle.properties
           printf 'pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}\ndependencyResolutionManagement{repositories{google();mavenCentral()}}\nrootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
           printf 'plugins{id "com.android.application" version "8.2.2" apply false}\n' > build.gradle
-          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 8;versionName "8.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 9;versionName "9.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
           NS="http://schemas.""android.com""/apk/res/android"
-          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
+          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.VIBRATE"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><receiver android:name=".StudyReminderReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
+          cat << 'EOF' > app/src/main/java/com/oloom9/app/StudyReminderReceiver.java
+          package com.oloom9.app;
+          import android.app.AlarmManager;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.os.Build;
+          import android.os.SystemClock;
+          import androidx.core.app.NotificationCompat;
+          public class StudyReminderReceiver extends BroadcastReceiver {
+              private static final String CHANNEL_ID = "oloom9_reminder_channel";
+              private static final String PREFS_NAME = "oloom9_prefs";
+              private static final String KEY_INDEX = "msg_index";
+              private static final long INTERVAL_MILLIS = 5 * 60 * 1000L;
+              private static final String[] MESSAGES = {
+                  "نیوتن زیر درخت سیب جاذبه رو کشف کرد؛ تو ۱۰ دقیقه علوم بخون نمره ۲۰ کشف کن! 🍎😂",
+                  "آینده‌ات را همین ۲۰ دقیقه‌های کوچکی می‌سازند که امروز قدم برمی‌داری. پاشو درس بخون! ✨",
+                  "اتم‌ها هم اگه انقدر استراحت می‌کردن، هیچ مولکولی تشکیل نمی‌شد! پاشو علوم بخون ⚛️😄",
+                  "جهان پر از رازهایی است که فقط برای ذهن‌های کنجکاو فاش می‌شود؛ آماده‌ای؟ 🌌",
+                  "فشار مایعات به عمق بستگی داره، فشار شب امتحان به نخوندن الان! بزن بریم 📚😅",
+                  "دانش مثل نوری است که هرچه بیشتر دنبالش بروی، دنیای خودت روشن‌تر می‌شود. 💡",
+                  "سلول‌های مغزت دارن پیام میدن: یه فصل علوم نهم برسون که داریم بیکار میشیم! 🧠😜",
+                  "تلاش امروز تو، آرامش فردای توست. همین الان یه مبحث کوتاه رو مرور کن! 🚀"
+              };
+              public static void scheduleNext(Context context) {
+                  AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                  Intent intent = new Intent(context, StudyReminderReceiver.class);
+                  PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                      context, 200, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  long triggerAtMillis = SystemClock.elapsedRealtime() + INTERVAL_MILLIS;
+                  if (alarmManager != null) {
+                      try {
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                              alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
+                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                              alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
+                          } else {
+                              alarmManager.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
+                          }
+                      } catch (Exception e) {
+                          alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
+                      }
+                  }
+              }
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+                      scheduleNext(context);
+                      return;
+                  }
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                  int index = prefs.getInt(KEY_INDEX, 0);
+                  String message = MESSAGES[index % MESSAGES.length];
+                  prefs.edit().putInt(KEY_INDEX, index + 1).apply();
+                  NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
+                      NotificationChannel channel = new NotificationChannel(
+                          CHANNEL_ID,
+                          "یادآور مطالعه علوم نهم",
+                          NotificationManager.IMPORTANCE_HIGH
+                      );
+                      channel.enableVibration(true);
+                      notificationManager.createNotificationChannel(channel);
+                  }
+                  Intent openAppIntent = new Intent(context, MainActivity.class);
+                  openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent contentIntent = PendingIntent.getActivity(
+                      context, 0, openAppIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setContentTitle("علوم یار نهم 📚")
+                      .setContentText(message)
+                      .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                      .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setDefaults(NotificationCompat.DEFAULT_ALL)
+                      .setContentIntent(contentIntent)
+                      .setAutoCancel(true);
+                  if (notificationManager != null) {
+                      notificationManager.notify((int) System.currentTimeMillis(), builder.build());
+                  }
+                  scheduleNext(context);
+              }
+          }
+          EOF
           cat << 'EOF' > app/src/main/java/com/oloom9/app/MainActivity.java
           package com.oloom9.app;
-
+          import android.Manifest;
+          import android.app.AlarmManager;
           import android.app.DownloadManager;
           import android.content.ContentValues;
           import android.content.Context;
           import android.content.Intent;
+          import android.content.pm.PackageManager;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
@@ -43,6 +135,7 @@ jobs:
           import android.os.Looper;
           import android.os.Message;
           import android.provider.MediaStore;
+          import android.provider.Settings;
           import android.util.Base64;
           import android.view.View;
           import android.webkit.DownloadListener;
@@ -56,12 +149,17 @@ jobs:
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.Toast;
+          import androidx.annotation.NonNull;
           import androidx.appcompat.app.AppCompatActivity;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
           import java.io.File;
           import java.io.FileOutputStream;
           import java.io.OutputStream;
+
           public class MainActivity extends AppCompatActivity {
               private WebView w;
+              private static final int REQ_NOTIFICATION_PERMISSION = 101;
 
               public class WebAppInterface {
                   @JavascriptInterface
@@ -107,6 +205,42 @@ jobs:
               private void injectGalleryHook(WebView view) {
                   String js = "(function(){if(window.__galleryHooked)return;window.__galleryHooked=true;function sendToGallery(d,f){var n=f||('Karnameh-Oloom9-'+Date.now()+'.png');if(window.AndroidBridge&&window.AndroidBridge.saveImage){window.AndroidBridge.saveImage(d,n);return true;}return false;}document.addEventListener('click',function(e){var a=e.target.closest('a[download]');if(a&&a.href&&a.href.startsWith('data:image')){if(sendToGallery(a.href,a.getAttribute('download'))){e.preventDefault();e.stopPropagation();}}},true);var oc=document.createElement.bind(document);document.createElement=function(t){var el=oc(t);if(t&&t.toLowerCase()==='a'){var ok=el.click.bind(el);el.click=function(){if(el.href&&el.href.startsWith('data:image')){if(sendToGallery(el.href,el.download))return;}ok();};}return el;};window.print=function(){var s=document.getElementById('reportSheet');if(s&&typeof html2canvas==='function'){html2canvas(s,{scale:2,useCORS:true,backgroundColor:'#0f172a'}).then(function(c){sendToGallery(c.toDataURL('image/png'),'Karnameh-Oloom9-'+Date.now()+'.png');});}};})();";
                   view.evaluateJavascript(js, null);
+              }
+
+              private void checkAndRequestPermissions() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                          != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(
+                              this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION_PERMISSION
+                          );
+                          return;
+                      }
+                  }
+                  checkExactAlarmAndStart();
+              }
+
+              private void checkExactAlarmAndStart() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                      AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                      if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
+                          try {
+                              Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                              intent.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(intent);
+                          } catch (Exception ignored) {
+                          }
+                      }
+                  }
+                  StudyReminderReceiver.scheduleNext(this);
+              }
+
+              @Override
+              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+                  if (requestCode == REQ_NOTIFICATION_PERMISSION) {
+                      checkExactAlarmAndStart();
+                  }
               }
 
               @Override
@@ -190,6 +324,7 @@ jobs:
                   new Handler(Looper.getMainLooper()).postDelayed(() -> {
                       splash.setVisibility(View.GONE);
                       root.removeView(splash);
+                      checkAndRequestPermissions();
                   }, 2500);
               }
 
