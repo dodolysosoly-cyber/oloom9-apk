@@ -1,5 +1,6 @@
 name: Build APK
 on: [push, workflow_dispatch]
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,25 +32,19 @@ jobs:
 
           cat << 'EOF' > app/src/main/res/drawable/ic_notification.xml
           <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp"
-              android:height="24dp"
-              android:viewportWidth="24"
-              android:viewportHeight="24">
-              <path
-                  android:fillColor="#FFFFFFFF"
-                  android:pathData="M5,13.18v4L12,21l7,-3.82v-4L12,17l-7,-3.82zM12,3L1,9l11,6 11,-6L12,3z"/>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FFFFFFFF" android:pathData="M5,13.18v4L12,21l7,-3.82v-4L12,17l-7,-3.82zM12,3L1,9l11,6 11,-6L12,3z"/>
           </vector>
           EOF
 
           cat << 'EOF' > app/src/main/res/values/styles.xml
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
-                  <item name="android:windowBackground">@drawable/splash_img</item>
-                  <item name="android:statusBarColor">#0F172A</item>
-                  <item name="android:navigationBarColor">#0F172A</item>
-              </style>
+            <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+              <item name="android:windowBackground">@drawable/splash_img</item>
+              <item name="android:statusBarColor">#0F172A</item>
+              <item name="android:navigationBarColor">#0F172A</item>
+            </style>
           </resources>
           EOF
 
@@ -59,16 +54,211 @@ jobs:
 
           printf 'plugins{id "com.android.application" version "8.2.2" apply false}\n' > build.gradle
 
-          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 11;versionName "11.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 13;versionName "13.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
 
           NS="http://schemas.""android.com""/apk/res/android"
+          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.VIBRATE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/><uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/AppTheme"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><service android:name=".ReminderForegroundService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false"/><receiver android:name=".StudyReminderReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.QUICKBOOT_POWERON"/><action android:name="com.oloom9.app.ACTION_REMIND"/></intent-filter></receiver></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
 
-          printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.VIBRATE"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/AppTheme"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><receiver android:name=".StudyReminderReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
+          cat << 'EOF' > app/src/main/java/com/oloom9/app/DeviceUtils.java
+          package com.oloom9.app;
+
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.PowerManager;
+          import android.provider.Settings;
+          import android.widget.Toast;
+
+          public class DeviceUtils {
+              public static void requestIgnoreBatteryOptimization(Context context) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+                      if (pm != null && !pm.isIgnoringBatteryOptimizations(context.getPackageName())) {
+                          try {
+                              Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                              intent.setData(Uri.parse("package:" + context.getPackageName()));
+                              intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                              context.startActivity(intent);
+                          } catch (Exception e) {
+                              try {
+                                  context.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                              } catch (Exception ignored) {}
+                          }
+                      }
+                  }
+              }
+
+              public static void openAutoStartSettings(Context context) {
+                  String manufacturer = Build.MANUFACTURER.toLowerCase();
+                  Intent intent = new Intent();
+                  try {
+                      if (manufacturer.contains("xiaomi") || manufacturer.contains("redmi")) {
+                          intent.setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"));
+                      } else if (manufacturer.contains("huawei") || manufacturer.contains("honor")) {
+                          intent.setComponent(new ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"));
+                      } else if (manufacturer.contains("oppo") || manufacturer.contains("realme")) {
+                          intent.setComponent(new ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"));
+                      } else if (manufacturer.contains("vivo") || manufacturer.contains("iqoo")) {
+                          intent.setComponent(new ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"));
+                      } else {
+                          intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                          intent.setData(Uri.parse("package:" + context.getPackageName()));
+                      }
+                      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                      context.startActivity(intent);
+                  } catch (Exception e) {
+                      try {
+                          Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                          fallback.setData(Uri.parse("package:" + context.getPackageName()));
+                          fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          context.startActivity(fallback);
+                      } catch (Exception ignored) {
+                          Toast.makeText(context, "لطفاً در تنظیمات، Autostart و Battery Optimization را فعال کنید.", Toast.LENGTH_LONG).show();
+                      }
+                  }
+              }
+
+              public static void showOemGuide(Context context) {
+                  String manufacturer = Build.MANUFACTURER;
+                  String guide;
+                  if (manufacturer.equalsIgnoreCase("xiaomi") || manufacturer.equalsIgnoreCase("redmi")) {
+                      guide = "برای عملکرد بهتر در گوشی شیائومی:\n1. Settings > Apps > Manage apps > [App] > Autostart را فعال کنید.\n2. Settings > Battery & performance > [App] > No restrictions را انتخاب کنید.";
+                  } else if (manufacturer.equalsIgnoreCase("huawei") || manufacturer.equalsIgnoreCase("honor")) {
+                      guide = "برای عملکرد بهتر در گوشی هواوی/آنر:\n1. Settings > Battery > App launch > [App] > Manage manually را انتخاب و همه گزینه‌ها را فعال کنید.\n2. Settings > Battery > [App] > Protected apps را فعال کنید.";
+                  } else if (manufacturer.equalsIgnoreCase("samsung")) {
+                      guide = "برای عملکرد بهتر در گوشی سامسونگ:\nSettings > Battery and device care > Battery > Background usage limits > [App] را به Never sleeping apps اضافه کنید.";
+                  } else if (manufacturer.equalsIgnoreCase("oppo") || manufacturer.equalsIgnoreCase("realme")) {
+                      guide = "برای عملکرد بهتر در گوشی OPPO/Realme:\nSettings > Battery > App Battery Management > [App] > Allow background activity را فعال کنید.";
+                  } else if (manufacturer.equalsIgnoreCase("vivo") || manufacturer.equalsIgnoreCase("iqoo")) {
+                      guide = "برای عملکرد بهتر در گوشی Vivo/iQOO:\nSettings > Battery > Background power consumption management > [App] > Allow high background power consumption را فعال کنید.";
+                  } else {
+                      guide = "برای عملکرد بهتر، لطفاً در تنظیمات گوشی، Autostart و Battery Optimization را برای این برنامه مدیریت کنید.";
+                  }
+                  Toast.makeText(context, guide, Toast.LENGTH_LONG).show();
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/oloom9/app/ReminderForegroundService.java
+          package com.oloom9.app;
+
+          import android.app.AlarmManager;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.app.Service;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import android.os.IBinder;
+          import androidx.core.app.NotificationCompat;
+
+          public class ReminderForegroundService extends Service {
+              private static final String FOREGROUND_CHANNEL_ID = "oloom9_foreground_v1";
+              private static final int FOREGROUND_NOTIFICATION_ID = 1001;
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  createForegroundChannel();
+                  startForeground(FOREGROUND_NOTIFICATION_ID, buildForegroundNotification());
+                  scheduleNextReminder();
+              }
+
+              @Override
+              public int onStartCommand(Intent intent, int flags, int startId) {
+                  scheduleNextReminder();
+                  return START_STICKY;
+              }
+
+              @Override
+              public void onTaskRemoved(Intent rootIntent) {
+                  Intent restartService = new Intent(getApplicationContext(), ReminderForegroundService.class);
+                  restartService.setPackage(getPackageName());
+                  PendingIntent restartIntent = PendingIntent.getService(
+                          getApplicationContext(), 1, restartService,
+                          PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE);
+                  AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                  if (alarmManager != null) {
+                      alarmManager.set(AlarmManager.RTC, System.currentTimeMillis() + 2000, restartIntent);
+                  }
+                  super.onTaskRemoved(rootIntent);
+              }
+
+              private void scheduleNextReminder() {
+                  AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                  if (alarmManager == null) return;
+
+                  Intent intent = new Intent(this, StudyReminderReceiver.class);
+                  intent.setAction(StudyReminderReceiver.ACTION_REMIND);
+                  PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                          this, 777, intent,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  long triggerAtMillis = System.currentTimeMillis() + (5 * 60 * 1000L);
+
+                  try {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                          Intent showIntent = new Intent(this, MainActivity.class);
+                          PendingIntent showPending = PendingIntent.getActivity(
+                                  this, 778, showIntent,
+                                  PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                          AlarmManager.AlarmClockInfo alarmClockInfo =
+                                  new AlarmManager.AlarmClockInfo(triggerAtMillis, showPending);
+                          alarmManager.setAlarmClock(alarmClockInfo, pendingIntent);
+                      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                      } else {
+                          alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                      }
+                  } catch (SecurityException e) {
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                          alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                      } else {
+                          alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent);
+                      }
+                  }
+              }
+
+              private void createForegroundChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                              FOREGROUND_CHANNEL_ID,
+                              "سرویس یادآور (پس‌زمینه)",
+                              NotificationManager.IMPORTANCE_LOW);
+                      channel.setShowBadge(false);
+                      channel.setSound(null, null);
+                      NotificationManager manager = getSystemService(NotificationManager.class);
+                      if (manager != null) manager.createNotificationChannel(channel);
+                  }
+              }
+
+              private Notification buildForegroundNotification() {
+                  Intent openApp = new Intent(this, MainActivity.class);
+                  PendingIntent contentIntent = PendingIntent.getActivity(
+                          this, 0, openApp,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  return new NotificationCompat.Builder(this, FOREGROUND_CHANNEL_ID)
+                          .setSmallIcon(R.drawable.ic_notification)
+                          .setContentTitle("علوم یار نهم فعال است")
+                          .setContentText("یادآورهای مطالعه هر ۵ دقیقه ارسال می‌شوند")
+                          .setPriority(NotificationCompat.PRIORITY_LOW)
+                          .setContentIntent(contentIntent)
+                          .setOngoing(true)
+                          .build();
+              }
+
+              @Override
+              public IBinder onBind(Intent intent) { return null; }
+          }
+          EOF
 
           cat << 'EOF' > app/src/main/java/com/oloom9/app/StudyReminderReceiver.java
           package com.oloom9.app;
 
-          import android.app.AlarmManager;
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
@@ -78,14 +268,14 @@ jobs:
           import android.content.SharedPreferences;
           import android.graphics.BitmapFactory;
           import android.os.Build;
-          import android.os.SystemClock;
           import androidx.core.app.NotificationCompat;
 
           public class StudyReminderReceiver extends BroadcastReceiver {
-              private static final String CHANNEL_ID = "oloom9_reminder_channel_v2";
+              private static final String CHANNEL_ID = "oloom9_reminder_infinite_v3";
               private static final String PREFS_NAME = "oloom9_prefs";
               private static final String KEY_INDEX = "msg_index";
-              private static final long INTERVAL_MILLIS = 5 * 60 * 1000L;
+              public static final String ACTION_REMIND = "com.oloom9.app.ACTION_REMIND";
+
               private static final String[] MESSAGES = {
                   "نیوتن زیر درخت سیب جاذبه رو کشف کرد؛ تو ۱۰ دقیقه علوم بخون نمره ۲۰ کشف کن! 🍎😂",
                   "آینده‌ات را همین ۲۰ دقیقه‌های کوچکی می‌سازند که امروز قدم برمی‌داری. پاشو درس بخون! ✨",
@@ -94,8 +284,46 @@ jobs:
                   "فشار مایعات به عمق بستگی داره، فشار شب امتحان به نخوندن الان! بزن بریم 📚😅",
                   "دانش مثل نوری است که هرچه بیشتر دنبالش بروی، دنیای خودت روشن‌تر می‌شود. 💡",
                   "سلول‌های مغزت دارن پیام میدن: یه فصل علوم نهم برسون که داریم بیکار میشیم! 🧠😜",
-                  "تلاش امروز تو، آرامش فردای توست. همین الان یه مبحث کوتاه رو مرور کن! 🚀"
+                  "تلاش امروز تو، آرامش فردای توست. همین الان یه مبحث کوتاه رو مرور کن! 🚀",
+                  "جرم و وزن فرق دارن؛ ولی اهمیت درس خوندن با هیچی قابل مقایسه نیست! ⚖️📖",
+                  "اگه فتوسنتز نبود، الان نه اکسیژنی بود نه نونی؛ پس به گیاه‌ها و درس علوم احترام بذار! 🌱😂",
+                  "قانون سوم نیوتن: هر عملی عکس‌العملی داره. الان عملت = درس خوندن، عکس‌العملش = نمره ۲۰! 💪📚",
+                  "سنگ‌ها هم میلیون‌ها سال صبر کردن تا تبدیل به فسیل بشن؛ تو چرا ۱۰ دقیقه صبر نمی‌کنی درس بخونی؟ 🪨😄",
+                  "میدونستی مغزت موقع یادگیری سیناپس جدید می‌سازه؟ الان داری سلول‌های جدید می‌سازی، حیفه متوقفش کنی! 🧠✨",
+                  "سرعت نور ۳۰۰,۰۰۰ کیلومتر بر ثانیه‌ست؛ تو هم با همین سرعت می‌تونی تا یخچال بری، ولی اول یه فصل علوم بخون! 🚀🍎",
+                  "ستاره‌ها هم میلیاردها سال نور می‌فرستن تا دیده بشن؛ تو هم تلاشت رو بفرست تا نتیجه‌اش رو ببینی! ⭐",
+                  "اگه همه دنبال بهانه بودن، الان نه برقی بود نه موبایلی؛ پس بهانه رو بذار کنار و درس بخون! ⚡😅",
+                  "هر درسی که می‌خونی، یه آجر برای آینده‌ات هست؛ امروز یه دیوار بساز! 🧱🎓",
+                  "میدونستی قلب یه پمپ قدرتمنده؟ پس چرا اجازه می‌دی مغزت بیکار بمونه؟ پاشو درس بخون! ❤️📚",
+                  "آب در ۱۰۰ درجه می‌جوشه، ولی تلاش تو در هر درجه‌ای می‌تونه بجوشه! پاشو یه فصل بخون! 🌡️🔥",
+                  "اصطکاک باعث گرم شدن می‌شه؛ پس بیا با درس خوندن، ذهنت رو گرم کن! 🧠🔥",
+                  "زمین به دور خورشید می‌چرخه تا تو یاد بگیری که پشتکار، کلید موفقیت است! 🌍☀️",
+                  "مغناطیس جذب می‌کنه؛ درس خوندن هم تو رو به موفقیت جذب می‌کنه! 🧲🎯",
+                  "سلول‌هایت در حال تقسیم شدن هستند؛ تو هم با تقسیم وقتت، به همه درس‌ها برس! 🔬📅",
+                  "انرژی از بین نمی‌ره، فقط تبدیل می‌شه؛ پس انرژی امروزت رو به نمره ۲۰ تبدیل کن! ⚡🏆"
               };
+
+              @Override
+              public void onReceive(Context context, Intent intent) {
+                  String action = (intent != null) ? intent.getAction() : null;
+                  if (Intent.ACTION_BOOT_COMPLETED.equals(action) ||
+                      Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) ||
+                      "android.intent.action.QUICKBOOT_POWERON".equals(action)) {
+                      startForegroundService(context);
+                      return;
+                  }
+                  showNotificationNow(context);
+                  startForegroundService(context);
+              }
+
+              private void startForegroundService(Context context) {
+                  Intent serviceIntent = new Intent(context, ReminderForegroundService.class);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      context.startForegroundService(serviceIntent);
+                  } else {
+                      context.startService(serviceIntent);
+                  }
+              }
 
               public static void showNotificationNow(Context context) {
                   SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -103,84 +331,43 @@ jobs:
                   String message = MESSAGES[index % MESSAGES.length];
                   prefs.edit().putInt(KEY_INDEX, index + 1).apply();
 
-                  NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                  NotificationManager notificationManager =
+                          (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
 
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notificationManager != null) {
                       NotificationChannel channel = new NotificationChannel(
-                          CHANNEL_ID,
-                          "یادآور مطالعه علوم نهم",
-                          NotificationManager.IMPORTANCE_HIGH
-                      );
+                              CHANNEL_ID,
+                              "یادآور مطالعه علوم نهم",
+                              NotificationManager.IMPORTANCE_HIGH);
                       channel.enableVibration(true);
                       channel.setShowBadge(true);
+                      channel.setBypassDnd(true);
                       notificationManager.createNotificationChannel(channel);
                   }
 
                   Intent openAppIntent = new Intent(context, MainActivity.class);
                   openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-
                   PendingIntent contentIntent = PendingIntent.getActivity(
-                      context,
-                      0,
-                      openAppIntent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
+                          context, 0, openAppIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
                   NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                      .setSmallIcon(R.drawable.ic_notification)
-                      .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher))
-                      .setColor(0xFF6C5CE7)
-                      .setContentTitle("علوم یار نهم 📚")
-                      .setContentText(message)
-                      .setSubText("یادآور مطالعه")
-                      .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
-                      .setPriority(NotificationCompat.PRIORITY_HIGH)
-                      .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                      .setDefaults(NotificationCompat.DEFAULT_VIBRATE)
-                      .setContentIntent(contentIntent)
-                      .setAutoCancel(true);
+                          .setSmallIcon(R.drawable.ic_notification)
+                          .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher))
+                          .setColor(0xFF6C5CE7)
+                          .setContentTitle("علوم یار نهم 📚")
+                          .setContentText(message)
+                          .setSubText("یادآور مطالعه")
+                          .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
+                          .setPriority(NotificationCompat.PRIORITY_MAX)
+                          .setCategory(NotificationCompat.CATEGORY_ALARM)
+                          .setDefaults(NotificationCompat.DEFAULT_ALL)
+                          .setContentIntent(contentIntent)
+                          .setAutoCancel(true);
 
                   if (notificationManager != null) {
                       notificationManager.notify((int) (System.currentTimeMillis() % 100000), builder.build());
                   }
-              }
-
-              public static void scheduleNext(Context context) {
-                  AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-                  Intent intent = new Intent(context, StudyReminderReceiver.class);
-                  PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                      context,
-                      200,
-                      intent,
-                      PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  long triggerAtMillis = SystemClock.elapsedRealtime() + INTERVAL_MILLIS;
-
-                  if (alarmManager != null) {
-                      try {
-                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
-                              alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
-                          } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                              alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
-                          } else {
-                              alarmManager.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
-                          }
-                      } catch (Exception e) {
-                          // بااحتیاط از کد استفاده کنید.
-                          alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent);
-                      }
-                  }
-              }
-
-              @Override
-              public void onReceive(Context context, Intent intent) {
-                  if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
-                      scheduleNext(context);
-                      return;
-                  }
-                  showNotificationNow(context);
-                  scheduleNext(context);
               }
           }
           EOF
@@ -238,12 +425,9 @@ jobs:
                   @JavascriptInterface
                   public void saveImage(String base64Data, String fileName) {
                       try {
-                          String name = (fileName != null && !fileName.isEmpty())
-                              ? fileName
-                              : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
+                          String name = (fileName != null && !fileName.isEmpty()) ? fileName : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
                           String pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1);
                           byte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);
-
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                               ContentValues values = new ContentValues();
                               values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
@@ -260,7 +444,6 @@ jobs:
                               File file = new File(dir, name);
                               try (FileOutputStream fos = new FileOutputStream(file)) { fos.write(bytes); }
                           }
-
                           runOnUiThread(() -> Toast.makeText(MainActivity.this, "✅ عکس کارنامه در گالری ذخیره شد!", Toast.LENGTH_LONG).show());
                       } catch (Exception e) {
                           runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطا در ذخیره: " + e.getMessage(), Toast.LENGTH_LONG).show());
@@ -269,11 +452,8 @@ jobs:
               }
 
               private void openExternal(String url) {
-                  try {
-                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                  } catch (Exception e) {
-                      Toast.makeText(this, "برنامه‌ای برای باز کردن فایل یافت نشد", Toast.LENGTH_SHORT).show();
-                  }
+                  try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+                  catch (Exception e) { Toast.makeText(this, "برنامه‌ای برای باز کردن فایل یافت نشد", Toast.LENGTH_SHORT).show(); }
               }
 
               private void injectGalleryHook(WebView view) {
@@ -288,59 +468,72 @@ jobs:
                       splash.animate().alpha(0f).setDuration(300).withEndAction(() -> {
                           splash.setVisibility(View.GONE);
                           if (root != null) root.removeView(splash);
-                          checkAndRequestPermissions();
+                          startPersistentReminder();
                       }).start();
                   } else {
-                      checkAndRequestPermissions();
+                      startPersistentReminder();
                   }
               }
 
-              private void checkAndRequestPermissions() {
+              private void startPersistentReminder() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                       if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                               != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(
-                              this,
-                              new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                              REQ_NOTIFICATION_PERMISSION
-                          );
+                          ActivityCompat.requestPermissions(this,
+                                  new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                  REQ_NOTIFICATION_PERMISSION);
                           return;
                       }
                   }
-                  startNotificationsImmediately();
+                  launchServiceAndRequestPermissions();
               }
 
-              private void startNotificationsImmediately() {
+              private void launchServiceAndRequestPermissions() {
+                  Intent serviceIntent = new Intent(this, ReminderForegroundService.class);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      startForegroundService(serviceIntent);
+                  } else {
+                      startService(serviceIntent);
+                  }
+
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                       AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
                       if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
                           try {
-                              Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-                              intent.setData(Uri.parse("package:" + getPackageName()));
-                              startActivity(intent);
+                              startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                                      .setData(Uri.parse("package:" + getPackageName())));
                           } catch (Exception ignored) {}
                       }
                   }
+
+                  DeviceUtils.requestIgnoreBatteryOptimization(this);
+
                   SharedPreferences prefs = getSharedPreferences("oloom9_prefs", MODE_PRIVATE);
-                  if (!prefs.getBoolean("first_notif_shown", false)) {
-                      StudyReminderReceiver.showNotificationNow(this);
-                      prefs.edit().putBoolean("first_notif_shown", true).apply();
+                  if (!prefs.getBoolean("oem_guide_shown_v1", false)) {
+                      DeviceUtils.showOemGuide(this);
+                      prefs.edit().putBoolean("oem_guide_shown_v1", true).apply();
                   }
-                  StudyReminderReceiver.scheduleNext(this);
               }
 
               @Override
               public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == REQ_NOTIFICATION_PERMISSION) {
-                      startNotificationsImmediately();
+                      launchServiceAndRequestPermissions();
                   }
               }
 
               @Override
               protected void onResume() {
                   super.onResume();
-                  if (w != null) { StudyReminderReceiver.scheduleNext(this); }
+                  if (w != null) {
+                      Intent serviceIntent = new Intent(this, ReminderForegroundService.class);
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          startForegroundService(serviceIntent);
+                      } else {
+                          startService(serviceIntent);
+                      }
+                  }
               }
 
               @Override
@@ -362,6 +555,7 @@ jobs:
                   s.setSupportMultipleWindows(true);
                   s.setJavaScriptCanOpenWindowsAutomatically(true);
                   s.setCacheMode(WebSettings.LOAD_DEFAULT);
+
                   w.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
 
                   w.setWebChromeClient(new WebChromeClient() {
@@ -415,12 +609,8 @@ jobs:
                                   DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                                   if (dm != null) dm.enqueue(req);
                                   Toast.makeText(MainActivity.this, "📥 دانلود جزوه آغاز شد: " + fileName, Toast.LENGTH_LONG).show();
-                              } catch (Exception e) {
-                                  openExternal(url);
-                              }
-                          } else {
-                              openExternal(url);
-                          }
+                              } catch (Exception e) { openExternal(url); }
+                          } else { openExternal(url); }
                       }
                   });
 
