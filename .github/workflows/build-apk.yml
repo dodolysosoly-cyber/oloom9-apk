@@ -25,10 +25,181 @@ jobs:
           printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n' > gradle.properties
           printf 'pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}\ndependencyResolutionManagement{repositories{google();mavenCentral()}}\nrootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
           printf 'plugins{id "com.android.application" version "8.2.2" apply false}\n' > build.gradle
-          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 7;versionName "7.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 8;versionName "8.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
           NS="http://schemas.""android.com""/apk/res/android"
           printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.NoActionBar"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
-          printf 'package com.oloom9.app;\nimport android.content.ContentValues;\nimport android.net.Uri;\nimport android.os.Build;\nimport android.os.Bundle;\nimport android.os.Environment;\nimport android.os.Handler;\nimport android.os.Looper;\nimport android.provider.MediaStore;\nimport android.util.Base64;\nimport android.view.View;\nimport android.webkit.JavascriptInterface;\nimport android.webkit.WebSettings;\nimport android.webkit.WebView;\nimport android.webkit.WebViewClient;\nimport android.widget.FrameLayout;\nimport android.widget.ImageView;\nimport android.widget.Toast;\nimport androidx.appcompat.app.AppCompatActivity;\nimport java.io.File;\nimport java.io.FileOutputStream;\nimport java.io.OutputStream;\npublic class MainActivity extends AppCompatActivity {\nprivate WebView w;\npublic class WebAppInterface {\n@JavascriptInterface\npublic void saveImage(String base64Data, String fileName) {\ntry {\nString name = (fileName != null && !fileName.isEmpty()) ? fileName : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");\nString pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1);\nbyte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);\nif (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {\nContentValues values = new ContentValues();\nvalues.put(MediaStore.Images.Media.DISPLAY_NAME, name);\nvalues.put(MediaStore.Images.Media.MIME_TYPE, "image/png");\nvalues.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Oloom9");\nUri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);\nif (uri != null) {\nOutputStream out = getContentResolver().openOutputStream(uri);\nout.write(bytes);\nout.close();\n}\n} else {\nFile dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Oloom9");\nif (!dir.exists()) dir.mkdirs();\nFile file = new File(dir, name);\nFileOutputStream fos = new FileOutputStream(file);\nfos.write(bytes);\nfos.close();\n}\nrunOnUiThread(() -> Toast.makeText(MainActivity.this, "✅ عکس کارنامه در گالری (آلبوم Oloom9) ذخیره شد!", Toast.LENGTH_LONG).show());\n} catch (Exception e) {\nrunOnUiThread(() -> Toast.makeText(MainActivity.this, "خطا در ذخیره: " + e.getMessage(), Toast.LENGTH_LONG).show());\n}\n}\n}\nprivate void injectGalleryHook(WebView view) {\nString js = "(function(){if(window.__galleryHooked)return;window.__galleryHooked=true;function sendToGallery(d,f){var n=f||(\x27Karnameh-Oloom9-\x27+Date.now()+\x27.png\x27);if(window.AndroidBridge&&window.AndroidBridge.saveImage){window.AndroidBridge.saveImage(d,n);return true;}return false;}document.addEventListener(\x27click\x27,function(e){var a=e.target.closest(\x27a[download]\x27);if(a&&a.href&&a.href.startsWith(\x27data:image\x27)){if(sendToGallery(a.href,a.getAttribute(\x27download\x27))){e.preventDefault();e.stopPropagation();}}},true);var oc=document.createElement.bind(document);document.createElement=function(t){var el=oc(t);if(t&&t.toLowerCase()===\x27a\x27){var ok=el.click.bind(el);el.click=function(){if(el.href&&el.href.startsWith(\x27data:image\x27)){if(sendToGallery(el.href,el.download))return;}ok();};}return el;};window.print=function(){var s=document.getElementById(\x27reportSheet\x27);if(s&&typeof html2canvas===\x27function\x27){html2canvas(s,{scale:2,useCORS:true,backgroundColor:\x27#0f172a\x27}).then(function(c){sendToGallery(c.toDataURL(\x27image/png\x27),\x27Karnameh-Oloom9-\x27+Date.now()+\x27.png\x27);});}};})();";\nview.evaluateJavascript(js, null);\n}\n@Override protected void onCreate(Bundle b) {\nsuper.onCreate(b);\nFrameLayout root = new FrameLayout(this);\nw = new WebView(this);\nw.setLayerType(View.LAYER_TYPE_HARDWARE, null);\nWebSettings s = w.getSettings();\ns.setJavaScriptEnabled(true);\ns.setDomStorageEnabled(true);\ns.setCacheMode(WebSettings.LOAD_DEFAULT);\ns.setRenderPriority(WebSettings.RenderPriority.HIGH);\nw.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");\nw.setWebViewClient(new WebViewClient(){\n@Override public void onPageFinished(WebView view, String url) {\nsuper.onPageFinished(view, url);\ninjectGalleryHook(view);\n}\n});\nw.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");\nImageView splash = new ImageView(this);\nsplash.setImageResource(R.drawable.splash_img);\nsplash.setScaleType(ImageView.ScaleType.CENTER_CROP);\nroot.addView(w);\nroot.addView(splash);\nsetContentView(root);\nnew Handler(Looper.getMainLooper()).postDelayed(() -> { splash.setVisibility(View.GONE); root.removeView(splash); }, 2500);\n}\n@Override public void onBackPressed() {\nif (w.canGoBack()) w.goBack(); else super.onBackPressed();\n}\n}\n' > app/src/main/java/com/oloom9/app/MainActivity.java
+          cat << 'EOF' > app/src/main/java/com/oloom9/app/MainActivity.java
+          package com.oloom9.app;
+
+          import android.app.DownloadManager;
+          import android.content.ContentValues;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.Message;
+          import android.provider.MediaStore;
+          import android.util.Base64;
+          import android.view.View;
+          import android.webkit.DownloadListener;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.URLUtil;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.ImageView;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.OutputStream;
+          public class MainActivity extends AppCompatActivity {
+              private WebView w;
+
+              public class WebAppInterface {
+                  @JavascriptInterface
+                  public void saveImage(String base64Data, String fileName) {
+                      try {
+                          String name = (fileName != null && !fileName.isEmpty()) ? fileName : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
+                          String pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1);
+                          byte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                              ContentValues values = new ContentValues();
+                              values.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                              values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+                              values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Oloom9");
+                              Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                              if (uri != null) {
+                                  try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                                      out.write(bytes);
+                                  }
+                              }
+                          } else {
+                              File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Oloom9");
+                              if (!dir.exists()) dir.mkdirs();
+                              File file = new File(dir, name);
+                              try (FileOutputStream fos = new FileOutputStream(file)) {
+                                  fos.write(bytes);
+                              }
+                          }
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "✅ عکس کارنامه در گالری ذخیره شد!", Toast.LENGTH_LONG).show());
+                      } catch (Exception e) {
+                          runOnUiThread(() -> Toast.makeText(MainActivity.this, "خطا در ذخیره: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                      }
+                  }
+              }
+
+              private void openExternal(String url) {
+                  try {
+                      startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                  } catch (Exception e) {
+                      Toast.makeText(this, "برنامه‌ای برای باز کردن فایل یافت نشد", Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              private void injectGalleryHook(WebView view) {
+                  String js = "(function(){if(window.__galleryHooked)return;window.__galleryHooked=true;function sendToGallery(d,f){var n=f||('Karnameh-Oloom9-'+Date.now()+'.png');if(window.AndroidBridge&&window.AndroidBridge.saveImage){window.AndroidBridge.saveImage(d,n);return true;}return false;}document.addEventListener('click',function(e){var a=e.target.closest('a[download]');if(a&&a.href&&a.href.startsWith('data:image')){if(sendToGallery(a.href,a.getAttribute('download'))){e.preventDefault();e.stopPropagation();}}},true);var oc=document.createElement.bind(document);document.createElement=function(t){var el=oc(t);if(t&&t.toLowerCase()==='a'){var ok=el.click.bind(el);el.click=function(){if(el.href&&el.href.startsWith('data:image')){if(sendToGallery(el.href,el.download))return;}ok();};}return el;};window.print=function(){var s=document.getElementById('reportSheet');if(s&&typeof html2canvas==='function'){html2canvas(s,{scale:2,useCORS:true,backgroundColor:'#0f172a'}).then(function(c){sendToGallery(c.toDataURL('image/png'),'Karnameh-Oloom9-'+Date.now()+'.png');});}};})();";
+                  view.evaluateJavascript(js, null);
+              }
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  FrameLayout root = new FrameLayout(this);
+                  w = new WebView(this);
+                  w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                  WebSettings s = w.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setAllowContentAccess(true);
+                  s.setSupportMultipleWindows(true);
+                  s.setJavaScriptCanOpenWindowsAutomatically(true);
+                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  s.setRenderPriority(WebSettings.RenderPriority.HIGH);
+                  w.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
+                  w.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                          WebView newWebView = new WebView(MainActivity.this);
+                          newWebView.setWebViewClient(new WebViewClient() {
+                              @Override
+                              public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                                  openExternal(req.getUrl().toString());
+                                  return true;
+                              }
+                          });
+                          WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                          transport.setWebView(newWebView);
+                          resultMsg.sendToTarget();
+                          return true;
+                      }
+                  });
+                  w.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                          String url = req.getUrl().toString();
+                          if (url.toLowerCase().endsWith(".pdf") || !url.contains("dodolysosoly.workers.dev")) {
+                              openExternal(url);
+                              return true;
+                          }
+                          return false;
+                      }
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          injectGalleryHook(view);
+                      }
+                  });
+                  w.setDownloadListener(new DownloadListener() {
+                      @Override
+                      public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
+                          if (url.startsWith("data:image")) {
+                              new WebAppInterface().saveImage(url, "Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
+                          } else if (url.startsWith("http")) {
+                              try {
+                                  DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+                                  String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+                                  req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                                  req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+                                  DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+                                  if (dm != null) dm.enqueue(req);
+                                  Toast.makeText(MainActivity.this, "📥 دانلود جزوه آغاز شد: " + fileName, Toast.LENGTH_LONG).show();
+                              } catch (Exception e) {
+                                  openExternal(url);
+                              }
+                          } else {
+                              openExternal(url);
+                          }
+                      }
+                  });
+                  w.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");
+                  ImageView splash = new ImageView(this);
+                  splash.setImageResource(R.drawable.splash_img);
+                  splash.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                  root.addView(w);
+                  root.addView(splash);
+                  setContentView(root);
+                  new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                      splash.setVisibility(View.GONE);
+                      root.removeView(splash);
+                  }, 2500);
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (w.canGoBack()) w.goBack();
+                  else super.onBackPressed();
+              }
+          }
+          EOF
           gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
