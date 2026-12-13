@@ -57,7 +57,7 @@ jobs:
           printf 'android.useAndroidX=true\norg.gradle.jvmargs=-Xmx2048m\n' > gradle.properties
           printf 'pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}\ndependencyResolutionManagement{repositories{google();mavenCentral()}}\nrootProject.name="Oloom9"\ninclude ":app"\n' > settings.gradle
           printf 'plugins{id "com.android.application" version "8.2.2" apply false}\n' > build.gradle
-          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 14;versionName "14.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
+          printf 'plugins{id "com.android.application"}\nandroid{namespace "com.oloom9.app";compileSdk 34;defaultConfig{applicationId "com.oloom9.app";minSdk 23;targetSdk 34;versionCode 15;versionName "15.0"};compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}\ndependencies{implementation "androidx.appcompat:appcompat:1.6.1"}\n' > app/build.gradle
 
           NS="http://schemas.""android.com""/apk/res/android"
           printf '<?xml version="1.0" encoding="utf-8"?><manifest xmlns:android="%s"><uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/><uses-permission android:name="android.permission.USE_EXACT_ALARM"/><uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/><uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.VIBRATE"/><application android:hardwareAccelerated="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:label="علوم یار نهم" android:usesCleartextTraffic="true" android:theme="@style/AppTheme"><activity android:name=".MainActivity" android:hardwareAccelerated="true" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity><receiver android:name=".StudyReminderReceiver" android:enabled="true" android:exported="true"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="com.oloom9.app.ACTION_REMIND"/></intent-filter></receiver></application></manifest>\n' "$NS" > app/src/main/AndroidManifest.xml
@@ -207,12 +207,10 @@ jobs:
           package com.oloom9.app;
 
           import android.Manifest;
-          import android.app.AlarmManager;
           import android.app.DownloadManager;
           import android.content.ContentValues;
           import android.content.Context;
           import android.content.Intent;
-          import android.content.SharedPreferences;
           import android.content.pm.PackageManager;
           import android.graphics.Color;
           import android.net.Uri;
@@ -238,14 +236,23 @@ jobs:
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.Toast;
-          import androidx.annotation.NonNull;
+
           import androidx.appcompat.app.AppCompatActivity;
           import androidx.core.app.ActivityCompat;
           import androidx.core.content.ContextCompat;
+
           import java.io.File;
           import java.io.FileOutputStream;
           import java.io.OutputStream;
 
+          /**
+           * WebView host for علوم‌یار نهم
+           * بهبودها برای ورود گوگل داخل APK:
+           * - کوکی شخص‌ثالث فعال
+           * - User-Agent شبیه کروم (کاهش خطای disallowed_useragent)
+           * - دامنههای گوگل/OAuth داخل خود WebView باز می‌شوند
+           * - برگشت redirect با id_token به سایت اپ
+           */
           public class MainActivity extends AppCompatActivity {
               private WebView w;
               private WebView popupWebView;
@@ -253,16 +260,17 @@ jobs:
               private FrameLayout root;
               private boolean splashHidden = false;
               private static final int REQ_NOTIFICATION_PERMISSION = 101;
+              private static final String APP_URL = "https://my-ai-app.dodolysosoly.workers.dev/";
 
               public class WebAppInterface {
                   @JavascriptInterface
                   public void saveImage(String base64Data, String fileName) {
                       try {
                           String name = (fileName != null && !fileName.isEmpty())
-                              ? fileName
-                              : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
-                          String pureBase64 = base64Data.substring(base64Data.indexOf(",") + 1);
-                          byte[] bytes = Base64.decode(pureBase64, Base64.DEFAULT);
+                                  ? fileName
+                                  : ("Karnameh-Oloom9-" + System.currentTimeMillis() + ".png");
+                          String pureBase64 = base64Data.contains(",") ? base64Data.split(",")[1] : base64Data;
+                          byte[] imageBytes = Base64.decode(pureBase64, Base64.DEFAULT);
 
                           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                               ContentValues values = new ContentValues();
@@ -271,11 +279,8 @@ jobs:
                               values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Oloom9");
                               Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
                               if (uri != null) {
-                                  OutputStream out = getContentResolver().openOutputStream(uri);
-                                  if (out != null) {
-                                      try (OutputStream o = out) {
-                                          o.write(bytes);
-                                      }
+                                  try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                                      if (out != null) out.write(imageBytes);
                                   }
                               }
                           } else {
@@ -283,7 +288,7 @@ jobs:
                               if (!dir.exists()) dir.mkdirs();
                               File file = new File(dir, name);
                               try (FileOutputStream fos = new FileOutputStream(file)) {
-                                  fos.write(bytes);
+                                  fos.write(imageBytes);
                               }
                           }
                           runOnUiThread(() -> Toast.makeText(MainActivity.this, "✅ عکس کارنامه در گالری ذخیره شد!", Toast.LENGTH_LONG).show());
@@ -297,19 +302,71 @@ jobs:
                   try {
                       startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
                   } catch (Exception e) {
-                      Toast.makeText(this, "برنامه‌ای برای باز کردن فایل یافت نشد", Toast.LENGTH_SHORT).show();
+                      Toast.makeText(this, "برنامه‌ای برای باز کردن لینک یافت نشد", Toast.LENGTH_SHORT).show();
                   }
               }
 
+              /** دامنههایی که باید داخل خود اپ (WebView) بمانند — مخصوص ورود گوگل */
               private boolean isAllowedInAppUrl(String url) {
-                  return url.contains("dodolysosoly.workers.dev")
-                      || url.contains("google.com")
-                      || url.contains("googleapis.com")
-                      || url.contains("gstatic.com");
+                  if (url == null) return false;
+                  String u = url.toLowerCase();
+                  return u.contains("dodolysosoly.workers.dev")
+                          || u.contains("oly.workers.dev")
+                          || u.contains("accounts.google.com")
+                          || u.contains("google.com")
+                          || u.contains("googleapis.com")
+                          || u.contains("gstatic.com")
+                          || u.contains("googleusercontent.com")
+                          || u.contains("gvt1.com")
+                          || u.contains("gvt2.com")
+                          || u.contains("youtube.com")
+                          || u.contains("ggpht.com");
+              }
+
+              private void configureWebSettings(WebSettings s) {
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setAllowContentAccess(true);
+                  s.setSupportMultipleWindows(true);
+                  s.setJavaScriptCanOpenWindowsAutomatically(true);
+                  s.setLoadsImagesAutomatically(true);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                      s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                  }
+                  // User-Agent شبیه کروم موبایل — جلوی خطای disallowed_useragent گوگل را می‌گیرد
+                  String ua = s.getUserAgentString();
+                  if (ua == null) ua = "";
+                  ua = ua.replace("; wv", "").replace("Version/4.0 ", "");
+                  if (!ua.contains("Chrome/")) {
+                      ua = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+                  }
+                  s.setUserAgentString(ua);
               }
 
               private void injectGalleryHook(WebView view) {
-                  String js = "(function(){if(window.__galleryHooked)return;window.__galleryHooked=true;function sendToGallery(d,f){var n=f||('Karnameh-Oloom9-'+Date.now()+'.png');if(window.AndroidBridge&&window.AndroidBridge.saveImage){window.AndroidBridge.saveImage(d,n);return true;}return false;}document.addEventListener('click',function(e){var a=e.target.closest('a[download]');if(a&&a.href&&a.href.startsWith('data:image')){if(sendToGallery(a.href,a.getAttribute('download'))){e.preventDefault();e.stopPropagation();}}},true);var oc=document.createElement.bind(document);document.createElement=function(t){var el=oc(t);if(t&&t.toLowerCase()==='a'){var ok=el.click.bind(el);el.click=function(){if(el.href&&el.href.startsWith('data:image')){if(sendToGallery(el.href,el.download))return;}ok();};}return el;};window.print=function(){var s=document.getElementById('reportSheet');if(s&&typeof html2canvas==='function'){html2canvas(s,{scale:2,useCORS:true,backgroundColor:'#0f172a'}).then(function(c){sendToGallery(c.toDataURL('image/png'),'Karnameh-Oloom9-'+Date.now()+'.png');});}};})();";
+                  String js = "(function(){if(window.__galleryHooked)return;window.__galleryHooked=true;"
+                          + "function sendToGallery(d,f){var n=f||('Karnameh-Oloom9-'+Date.now()+'.png');"
+                          + "if(window.AndroidBridge&&window.AndroidBridge.saveImage){window.AndroidBridge.saveImage(d,n);return true;}return false;}"
+                          + "document.addEventListener('click',function(e){var a=e.target.closest('a[download]');"
+                          + "if(a&&a.href&&a.href.startsWith('data:image')){if(sendToGallery(a.href,a.getAttribute('download'))){e.preventDefault();e.stopPropagation();}}},true);"
+                          + "var oc=document.createElement.bind(document);document.createElement=function(t){var el=oc(t);"
+                          + "if(t&&t.toLowerCase()==='a'){var ok=el.click.bind(el);el.click=function(){"
+                          + "if(el.href&&el.href.startsWith('data:image')){if(sendToGallery(el.href,el.download))return;}ok();};}return el;};"
+                          + "window.print=function(){var s=document.getElementById('reportSheet');"
+                          + "if(s&&typeof html2canvas==='function'){html2canvas(s,{scale:2,useCORS:true,backgroundColor:'#0f172a'}).then(function(c){"
+                          + "sendToGallery(c.toDataURL('image/png'),'Karnameh-Oloom9-'+Date.now()+'.png');});}};})();";
+                  view.evaluateJavascript(js, null);
+              }
+
+              /** اگر از گوگل با id_token برگشتیم، مطمئن شو JS مصرف‌کننده اجرا شود */
+              private void injectGoogleRedirectConsumer(WebView view, String url) {
+                  if (url == null) return;
+                  if (!(url.contains("workers.dev") || url.contains("oly.workers.dev"))) return;
+                  String js = "(function(){try{if(typeof consumeGoogleRedirectIfAny==='function'){consumeGoogleRedirectIfAny();}}catch(e){}})();";
                   view.evaluateJavascript(js, null);
               }
 
@@ -329,62 +386,53 @@ jobs:
 
               private void checkAndRequestPermissions() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                              != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(
-                              this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION_PERMISSION
-                          );
-                          return;
+                      if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATION_PERMISSION);
                       }
                   }
-                  startNotificationsImmediately();
-              }
-
-              private void startNotificationsImmediately() {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                      AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
-                      if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
-                          try {
-                              Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-                              intent.setData(Uri.parse("package:" + getPackageName()));
-                              startActivity(intent);
-                          } catch (Exception ignored) {}
+                      try {
+                          AlarmManager am = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+                          if (am != null && !am.canScheduleExactAlarms()) {
+                              Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                              i.setData(Uri.parse("package:" + getPackageName()));
+                              startActivity(i);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+                  try {
+                      Intent boot = new Intent(this, StudyReminderReceiver.class);
+                      boot.setAction(StudyReminderReceiver.ACTION_REMIND);
+                      sendBroadcast(boot);
+                  } catch (Exception ignored) {}
+              }
+
+              private WebViewClient buildClient() {
+                  return new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                          String url = req.getUrl().toString();
+                          // PDF را بیرون باز کن؛ بقیه گوگل/سایت داخل اپ
+                          if (url.toLowerCase().contains(".pdf")) {
+                              openExternal(url);
+                              return true;
+                          }
+                          if (isAllowedInAppUrl(url)) {
+                              return false; // داخل WebView بمان
+                          }
+                          openExternal(url);
+                          return true;
                       }
-                  }
-                  SharedPreferences prefs = getSharedPreferences("oloom9_prefs", MODE_PRIVATE);
-                  if (!prefs.getBoolean("first_notif_v14_shown", false)) {
-                      StudyReminderReceiver.showNotificationNow(this);
-                      prefs.edit().putBoolean("first_notif_v14_shown", true).apply();
-                  }
-                  StudyReminderReceiver.scheduleNext(this);
-              }
 
-              @Override
-              public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-                  super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-                  if (requestCode == REQ_NOTIFICATION_PERMISSION) {
-                      startNotificationsImmediately();
-                  }
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  if (w != null) {
-                      StudyReminderReceiver.scheduleNext(this);
-                  }
-              }
-
-              private void configureWebSettings(WebSettings s) {
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  s.setAllowFileAccess(true);
-                  s.setAllowContentAccess(true);
-                  s.setSupportMultipleWindows(true);
-                  s.setJavaScriptCanOpenWindowsAutomatically(true);
-                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
-                  String ua = s.getUserAgentString();
-                  s.setUserAgentString(ua.replace("; wv", "").replace("Version/4.0 ", ""));
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          CookieManager.getInstance().flush();
+                          injectGalleryHook(view);
+                          injectGoogleRedirectConsumer(view, url);
+                          hideSplashAndStart();
+                      }
+                  };
               }
 
               @Override
@@ -392,12 +440,16 @@ jobs:
                   super.onCreate(b);
                   root = new FrameLayout(this);
                   root.setBackgroundColor(Color.parseColor("#0F172A"));
-                  CookieManager.getInstance().setAcceptCookie(true);
+
+                  CookieManager cookieManager = CookieManager.getInstance();
+                  cookieManager.setAcceptCookie(true);
 
                   w = new WebView(this);
                   w.setBackgroundColor(Color.parseColor("#0F172A"));
                   w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                  CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                      cookieManager.setAcceptThirdPartyCookies(w, true);
+                  }
                   configureWebSettings(w.getSettings());
                   w.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
 
@@ -405,7 +457,9 @@ jobs:
                       @Override
                       public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
                           popupWebView = new WebView(MainActivity.this);
-                          CookieManager.getInstance().setAcceptThirdPartyCookies(popupWebView, true);
+                          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                              CookieManager.getInstance().setAcceptThirdPartyCookies(popupWebView, true);
+                          }
                           configureWebSettings(popupWebView.getSettings());
                           popupWebView.setWebChromeClient(new WebChromeClient() {
                               @Override
@@ -417,18 +471,10 @@ jobs:
                                   }
                               }
                           });
-                          popupWebView.setWebViewClient(new WebViewClient() {
-                              @Override
-                              public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                                  String url = req.getUrl().toString();
-                                  if (url.toLowerCase().contains(".pdf") || !isAllowedInAppUrl(url)) {
-                                      openExternal(url);
-                                      return true;
-                                  }
-                                  return false;
-                              }
-                          });
-                          root.addView(popupWebView);
+                          popupWebView.setWebViewClient(buildClient());
+                          root.addView(popupWebView, new FrameLayout.LayoutParams(
+                                  FrameLayout.LayoutParams.MATCH_PARENT,
+                                  FrameLayout.LayoutParams.MATCH_PARENT));
                           WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                           transport.setWebView(popupWebView);
                           resultMsg.sendToTarget();
@@ -436,24 +482,7 @@ jobs:
                       }
                   });
 
-                  w.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                          String url = req.getUrl().toString();
-                          if (url.toLowerCase().contains(".pdf") || !isAllowedInAppUrl(url)) {
-                              openExternal(url);
-                              return true;
-                          }
-                          return false;
-                      }
-
-                      @Override
-                      public void onPageFinished(WebView view, String url) {
-                          super.onPageFinished(view, url);
-                          injectGalleryHook(view);
-                          hideSplashAndStart();
-                      }
-                  });
+                  w.setWebViewClient(buildClient());
 
                   w.setDownloadListener(new DownloadListener() {
                       @Override
@@ -478,7 +507,7 @@ jobs:
                       }
                   });
 
-                  w.loadUrl("https://" + "my-ai-app.dodolysosoly" + ".workers.dev");
+                  w.loadUrl(APP_URL);
 
                   splash = new ImageView(this);
                   splash.setImageResource(R.drawable.splash_img);
@@ -497,7 +526,7 @@ jobs:
                       root.removeView(popupWebView);
                       popupWebView.destroy();
                       popupWebView = null;
-                  } else if (w.canGoBack()) {
+                  } else if (w != null && w.canGoBack()) {
                       w.goBack();
                   } else {
                       super.onBackPressed();
