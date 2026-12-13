@@ -81,7 +81,7 @@ jobs:
               private static final String CHANNEL_ID = "oloom9_reminder_infinite_v3";
               private static final String PREFS_NAME = "oloom9_prefs";
               private static final String KEY_INDEX = "msg_index";
-              private static final long INTERVAL_MILLIS = 15 * 60 * 1000L; // هر ۱۵ دقیقه دقیق
+              private static final long INTERVAL_MILLIS = 15 * 60 * 1000L;
               public static final String ACTION_REMIND = "com.oloom9.app.ACTION_REMIND";
 
               private static final String[] MESSAGES = {
@@ -207,6 +207,7 @@ jobs:
           package com.oloom9.app;
 
           import android.Manifest;
+          import android.app.AlarmManager;
           import android.app.DownloadManager;
           import android.content.ContentValues;
           import android.content.Context;
